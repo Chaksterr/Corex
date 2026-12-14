@@ -1,0 +1,156 @@
+---
+# Role: monitoring - node-exporter everywhere; SLURM metrics, Prometheus and Grafana on the controller
+
+# ---------- Every node: CPU / RAM metrics ----------
+- name: Install node-exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start node-exporter
+  ansible.builtin.service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true
+
+# ---------- Controller ----------
+- name: Monitoring server
+  when: inventory_hostname in groups['controller']
+  block:
+    # --- SLURM metrics: a script run every 15 s by a systemd timer ---
+    - name: Install the SLURM metrics script
+      ansible.builtin.copy:
+        src: slurm-metrics.sh
+        dest: /usr/local/bin/slurm-metrics.sh
+        mode: "0755"
+
+    - name: Create the SLURM metrics service and timer
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item.name }}"
+        content: "{{ item.content }}"
+        mode: "0644"
+      loop:
+        - name: slurm-metrics.service
+          content: |
+            [Unit]
+            Description=Write SLURM metrics for Prometheus
+            [Service]
+            Type=oneshot
+            ExecStart=/usr/local/bin/slurm-metrics.sh
+        - name: slurm-metrics.timer
+          content: |
+            [Unit]
+            Description=Run slurm-metrics every 15 seconds
+            [Timer]
+            OnBootSec=30s
+            OnUnitActiveSec=15s
+            AccuracySec=1s
+            [Install]
+            WantedBy=timers.target
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Start the SLURM metrics timer
+      ansible.builtin.systemd:
+        name: slurm-metrics.timer
+        state: started
+        enabled: true
+        daemon_reload: true
+
+    # --- Prometheus: collects and stores the metrics ---
+    - name: Install Prometheus
+      ansible.builtin.apt:
+        name: prometheus
+
+    - name: Configure Prometheus targets
+      ansible.builtin.template:
+        src: prometheus.yml.j2
+        dest: /etc/prometheus/prometheus.yml
+        mode: "0644"
+      register: prometheus_conf
+
+    - name: Start Prometheus (restart if its config changed)
+      ansible.builtin.service:
+        name: prometheus
+        state: "{{ 'restarted' if prometheus_conf.changed else 'started' }}"
+        enabled: true
+
+    # --- Grafana: draws the charts (official APT repository) ---
+    - name: Add the Grafana signing key
+      ansible.builtin.get_url:
+        url: https://apt.grafana.com/gpg.key
+        dest: /etc/apt/keyrings/grafana.asc
+        mode: "0644"
+
+    - name: Add the Grafana repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
+        filename: grafana
+
+    - name: Install Grafana
+      ansible.builtin.apt:
+        name: grafana
+
+    - name: Configure Grafana (admin password, read-only access without login, home dashboard)
+      community.general.ini_file:
+        path: /etc/grafana/grafana.ini
+        section: "{{ item.section }}"
+        option: "{{ item.option }}"
+        value: "{{ item.value }}"
+        mode: "0640"
+        group: grafana
+      loop:
+        - { section: security, option: admin_password, value: "{{ grafana_admin_password }}" }
+        - { section: auth.anonymous, option: enabled, value: "true" }
+        - { section: auth.anonymous, option: org_role, value: Viewer }
+        - { section: dashboards, option: default_home_dashboard_path, value: /var/lib/grafana/dashboards/slurm.json }
+      loop_control:
+        label: "[{{ item.section }}] {{ item.option }}"
+      register: grafana_ini
+
+    - name: Create the dashboards folder
+      ansible.builtin.file:
+        path: /var/lib/grafana/dashboards
+        state: directory
+        owner: grafana
+        group: grafana
+        mode: "0755"
+
+    - name: Provision the data source, the dashboard list and the SLURM dashboard
+      ansible.builtin.copy:
+        src: "{{ item.src | default(omit) }}"
+        content: "{{ item.content | default(omit) }}"
+        dest: "{{ item.dest }}"
+        owner: grafana
+        group: grafana
+        mode: "0644"
+      loop:
+        - dest: /etc/grafana/provisioning/datasources/prometheus.yml
+          content: |
+            apiVersion: 1
+            datasources:
+              - name: Prometheus
+                type: prometheus
+                uid: prometheus
+                url: http://localhost:9090
+                isDefault: true
+        - dest: /etc/grafana/provisioning/dashboards/slurm.yml
+          content: |
+            apiVersion: 1
+            providers:
+              - name: slurm
+                type: file
+                options:
+                  path: /var/lib/grafana/dashboards
+        - dest: /var/lib/grafana/dashboards/slurm.json
+          src: slurm-dashboard.json
+      loop_control:
+        label: "{{ item.dest }}"
+      register: grafana_files
+
+    - name: Start Grafana (restart if its config changed)
+      ansible.builtin.service:
+        name: grafana-server
+        state: "{{ 'restarted' if grafana_ini.changed or grafana_files.changed else 'started' }}"
+        enabled: true

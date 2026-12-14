@@ -1,0 +1,7 @@
+# Vagrant state (VM ids, SSH keys)
+.vagrant/
+
+# Secrets and temp files that pass through the shared /vagrant folder
+munge.key
+cred
+docs/

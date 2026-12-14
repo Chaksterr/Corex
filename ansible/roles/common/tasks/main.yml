@@ -1,0 +1,55 @@
+---
+# Role: common - base setup on every node
+
+# ---------- /etc/hosts ----------
+- name: Remove the 127.0.x.1 line Vagrant adds for this host
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.[0-9]\.1\s+.*\b{{ inventory_hostname }}\b'
+    state: absent
+
+- name: Add every cluster node to /etc/hosts
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} SLURM CLUSTER"
+    block: |
+      {% for host in groups['cluster'] %}
+      {{ hostvars[host].ansible_host }} {{ host }}
+      {% endfor %}
+
+# ---------- Packages and time sync ----------
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start chrony
+  ansible.builtin.service:
+    name: chrony
+    state: started
+    enabled: true
+
+# ---------- Users (same UID/GID on every node) ----------
+- name: Create groups
+  ansible.builtin.group:
+    name: "{{ item.name }}"
+    gid: "{{ item.id }}"
+    system: "{{ item.system | default(false) }}"
+  loop: "{{ users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    uid: "{{ item.id }}"
+    group: "{{ item.name }}"
+    system: "{{ item.system | default(false) }}"
+    home: "{{ '/var/lib/' ~ item.name if item.system | default(false) else omit }}"
+    create_home: "{{ not (item.system | default(false)) }}"
+    shell: "{{ '/usr/sbin/nologin' if item.system | default(false) else '/bin/bash' }}"
+    password: "{{ omit if item.system | default(false) else user_password | password_hash('sha512', 'corexsalt') }}"
+  loop: "{{ users }}"
+  loop_control:
+    label: "{{ item.name }}"

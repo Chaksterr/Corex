@@ -1,0 +1,63 @@
+---
+# Role: nfs - the controller shares a folder, compute nodes mount it
+
+# ---------- Server (controller) ----------
+- name: NFS server
+  when: inventory_hostname in groups['controller']
+  block:
+    - name: Install NFS server
+      ansible.builtin.apt:
+        name: nfs-kernel-server
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create the shared folder
+      ansible.builtin.file:
+        path: "{{ nfs_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Create one folder per cluster user
+      ansible.builtin.file:
+        path: "{{ nfs_dir }}/{{ item.name }}"
+        state: directory
+        owner: "{{ item.name }}"
+        group: "{{ item.name }}"
+        mode: "0755"
+      loop: "{{ users | rejectattr('system', 'defined') }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Share the folder with the cluster network
+      ansible.builtin.lineinfile:
+        path: /etc/exports
+        line: "{{ nfs_dir }} {{ nfs_network }}(rw,sync,no_subtree_check)"
+      register: nfs_exports
+
+    - name: Start the NFS server
+      ansible.builtin.service:
+        name: nfs-server
+        state: started
+        enabled: true
+
+    - name: Reload the shares
+      ansible.builtin.command: exportfs -ra
+      when: nfs_exports.changed
+
+# ---------- Clients (compute nodes) ----------
+- name: NFS clients
+  when: inventory_hostname in groups['compute']
+  block:
+    - name: Install NFS client
+      ansible.builtin.apt:
+        name: nfs-common
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Mount the shared folder (and add it to /etc/fstab)
+      ansible.posix.mount:
+        src: "{{ groups['controller'][0] }}:{{ nfs_dir }}"
+        path: "{{ nfs_dir }}"
+        fstype: nfs
+        opts: defaults,_netdev
+        state: mounted

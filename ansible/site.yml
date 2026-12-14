@@ -1,0 +1,58 @@
+---
+# Groups: controller (slurm-master), compute (slurm-node1, slurm-node2), cluster (all)
+
+- name: Base setup
+  hosts: cluster
+  become: true
+  tags: common
+  roles:
+    - common
+
+- name: Authentication between nodes
+  hosts: cluster
+  become: true
+  tags: munge
+  roles:
+    - munge
+
+- name: Shared storage
+  hosts: cluster
+  become: true
+  tags: nfs
+  roles:
+    - nfs
+
+- name: SLURM
+  hosts: cluster
+  become: true
+  tags: slurm
+  roles:
+    - slurm
+
+- name: Accounting and teams
+  hosts: controller
+  become: true
+  tags: accounting
+  roles:
+    - accounting
+
+- name: MPI (parallel programs across nodes)
+  hosts: cluster
+  become: true
+  tags: mpi
+  roles:
+    - mpi
+
+- name: Monitoring (Prometheus + Grafana)
+  hosts: cluster
+  become: true
+  tags: monitoring
+  roles:
+    - monitoring
+
+- name: Open OnDemand (web portal)
+  hosts: controller
+  become: true
+  tags: ondemand
+  roles:
+    - ondemand

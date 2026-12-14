@@ -1,0 +1,49 @@
+# {{ ansible_managed }}
+# Same file on every node.
+
+# ---------- Cluster ----------
+ClusterName={{ slurm_cluster_name }}
+SlurmctldHost={{ groups['controller'][0] }}
+SlurmUser=slurm
+AuthType=auth/munge
+
+# ---------- Files ----------
+StateSaveLocation=/var/spool/slurmctld
+SlurmdSpoolDir=/var/spool/slurmd
+SlurmctldLogFile=/var/log/slurm/slurmctld.log
+SlurmdLogFile=/var/log/slurm/slurmd.log
+
+# ---------- Processes ----------
+ProctrackType=proctrack/linuxproc
+MpiDefault=none
+ReturnToService=2
+
+# ---------- Scheduling ----------
+SchedulerType=sched/backfill
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core_Memory
+DefMemPerCPU={{ slurm_def_mem_per_cpu }}
+
+# ---------- Accounting (job history in slurmdbd) ----------
+AccountingStorageType=accounting_storage/slurmdbd
+AccountingStorageHost={{ groups['controller'][0] }}
+JobAcctGatherType=jobacct_gather/linux
+JobAcctGatherFrequency=30
+AccountingStorageEnforce=associations,limits,qos   # only known users, apply quotas
+
+# ---------- Priority: who goes first ----------
+PriorityType=priority/multifactor
+PriorityWeightFairshare=10000   # main factor: used less recently = goes first
+PriorityWeightAge=1000          # waiting longer = goes a bit higher
+PriorityDecayHalfLife=1-0       # past usage counts half after 1 day
+PriorityCalcPeriod=1            # recompute every minute (fast for the demo)
+
+# ---------- Compute nodes (read from Ansible facts) ----------
+{% for host in groups['compute'] %}
+NodeName={{ host }} Sockets={{ hostvars[host].ansible_processor_count }} CoresPerSocket={{ hostvars[host].ansible_processor_cores }} ThreadsPerCore={{ hostvars[host].ansible_processor_threads_per_core }} RealMemory={{ hostvars[host].ansible_memtotal_mb - slurm_mem_reserved }} State=UNKNOWN
+{% endfor %}
+
+# ---------- Partitions ----------
+{% for p in slurm_partitions %}
+PartitionName={{ p.name }} Nodes={{ groups['compute'] | join(',') }} MaxTime={{ p.max_time }} Default={{ 'YES' if p.default | default(false) else 'NO' }} State=UP
+{% endfor %}

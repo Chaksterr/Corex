@@ -1,0 +1,117 @@
+# Role: ondemand - Open OnDemand web portal on the controller
+# Users log in with their Linux account and use SLURM from the browser.
+
+# ---------- Install ----------
+- name: Add the Open OnDemand repository
+  ansible.builtin.apt:
+    deb: "https://apt.osc.edu/ondemand/{{ ondemand_version }}/ondemand-release-web_{{ ondemand_version }}.0-jammy_all.deb"
+
+- name: Install Open OnDemand and the Apache PAM module
+  ansible.builtin.apt:
+    name: [ondemand, libapache2-mod-authnz-pam]
+    update_cache: true
+
+# ---------- Login with Linux accounts (PAM) ----------
+- name: PAM service used by the portal
+  ansible.builtin.copy:
+    dest: /etc/pam.d/ood
+    content: |
+      @include common-auth
+      @include common-account
+    mode: "0644"
+
+- name: Let Apache check Linux passwords
+  ansible.builtin.user:
+    name: www-data
+    groups: shadow
+    append: true
+  register: www_data
+
+- name: Enable the Apache PAM module
+  community.general.apache2_module:
+    name: authnz_pam
+  register: pam_module
+
+- name: Disable the default Apache site
+  ansible.builtin.file:
+    path: /etc/apache2/sites-enabled/000-default.conf
+    state: absent
+  register: default_site
+
+# ---------- HTTPS (Job Composer only works over HTTPS: its session cookie is "secure") ----------
+- name: Create a self-signed certificate for the portal
+  ansible.builtin.command: >
+    openssl req -x509 -nodes -newkey rsa:2048 -days 3650
+    -subj "/CN={{ ansible_host }}" -addext "subjectAltName=IP:{{ ansible_host }}"
+    -keyout /etc/ssl/private/ood.key -out /etc/ssl/certs/ood.crt
+  args:
+    creates: /etc/ssl/certs/ood.crt
+
+- name: Enable the Apache SSL module
+  community.general.apache2_module:
+    name: ssl
+  register: ssl_module
+
+# ---------- Portal and cluster ----------
+- name: Portal settings
+  ansible.builtin.copy:
+    dest: /etc/ood/config/ood_portal.yml
+    content: |
+      servername: {{ ansible_host }}
+      port: 443
+      ssl:
+        - 'SSLCertificateFile "/etc/ssl/certs/ood.crt"'
+        - 'SSLCertificateKeyFile "/etc/ssl/private/ood.key"'
+      auth:
+        - 'AuthType Basic'
+        - 'AuthName "Corex HPC portal"'
+        - 'AuthBasicProvider PAM'
+        - 'AuthPAMService ood'
+        - 'Require valid-user'
+      user_map_match: '.*'
+    mode: "0644"
+  register: portal
+
+- name: Generate the Apache site from the portal settings
+  ansible.builtin.command: /opt/ood/ood-portal-generator/sbin/update_ood_portal
+  when: portal.changed
+  register: portal_generated
+  changed_when: true
+
+- name: Tell OnDemand about the SLURM cluster
+  ansible.builtin.copy:
+    dest: /etc/ood/config/clusters.d/corex.yml
+    content: |
+      ---
+      v2:
+        metadata:
+          title: "Corex"
+        login:
+          host: "{{ inventory_hostname }}"
+        job:
+          adapter: "slurm"
+          bin: "/usr/bin"
+          conf: "/etc/slurm/slurm.conf"
+    mode: "0644"
+
+# The 4.1 Ubuntu packages never run the Job Composer's first-time setup,
+# so its per-user database is created here (same Ruby environment as the portal).
+- name: Create the Job Composer database of each user
+  ansible.builtin.shell: >
+    sudo -u {{ item.name }} -H env
+    GEM_PATH=/opt/ood/gems: RUBYLIB=/opt/ood/ondemand/root/usr/share/ruby/vendor_ruby:
+    RUBYOPT='-r bundler/setup' BUNDLE_USER_CONFIG=/dev/null
+    SECRET_KEY_BASE=$(openssl rand -hex 64)
+    ruby bin/setup-production
+  args:
+    chdir: /var/www/ood/apps/sys/myjobs
+    creates: "/home/{{ item.name }}/ondemand/data/sys/myjobs/production.sqlite3"
+  loop: "{{ users | rejectattr('system', 'defined') }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Start Apache
+  ansible.builtin.service:
+    name: apache2
+    state: "{{ 'restarted' if (www_data.changed or pam_module.changed or ssl_module.changed or default_site.changed or portal_generated.changed) else 'started' }}"
+    enabled: true

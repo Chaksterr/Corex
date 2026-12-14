@@ -1,0 +1,94 @@
+---
+# Role: accounting - job history (slurmdbd + MariaDB) and teams (SLURM accounts)
+
+# ---------- Database ----------
+- name: Install MariaDB and slurmdbd
+  ansible.builtin.apt:
+    name: [mariadb-server, slurmdbd]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start MariaDB
+  ansible.builtin.service:
+    name: mariadb
+    state: started
+    enabled: true
+
+- name: Create the accounting database and its user
+  ansible.builtin.command: >
+    mysql -e "CREATE DATABASE IF NOT EXISTS {{ slurmdbd_db_name }};
+    CREATE USER IF NOT EXISTS '{{ slurmdbd_db_user }}'@'localhost' IDENTIFIED BY '{{ slurmdbd_db_password }}';
+    GRANT ALL ON {{ slurmdbd_db_name }}.* TO '{{ slurmdbd_db_user }}'@'localhost';"
+  changed_when: false
+
+# ---------- slurmdbd ----------
+- name: Write slurmdbd.conf (holds the DB password, so only slurm can read it)
+  ansible.builtin.template:
+    src: slurmdbd.conf.j2
+    dest: /etc/slurm/slurmdbd.conf
+    owner: slurm
+    group: slurm
+    mode: "0600"
+  register: slurmdbd_conf
+
+- name: Start slurmdbd (restart if its config changed)
+  ansible.builtin.service:
+    name: slurmdbd
+    state: "{{ 'restarted' if slurmdbd_conf.changed else 'started' }}"
+    enabled: true
+
+- name: Wait for slurmdbd to listen
+  ansible.builtin.wait_for:
+    port: 6819
+    timeout: 60
+
+# ---------- Cluster, teams and users ----------
+- name: Read what is already in the database
+  ansible.builtin.command: sacctmgr -n -P list associations format=cluster,account,user
+  register: slurm_assoc
+  changed_when: false
+
+- name: Register the cluster
+  ansible.builtin.command: sacctmgr -i add cluster {{ slurm_cluster_name }}
+  when: (slurm_cluster_name ~ '|root|') not in slurm_assoc.stdout_lines
+  register: slurm_cluster_added
+
+- name: Reconnect slurmctld to the database
+  ansible.builtin.service:
+    name: slurmctld
+    state: restarted
+  when: slurmdbd_conf.changed or slurm_cluster_added.changed
+
+- name: Create the teams (SLURM accounts)
+  ansible.builtin.command: sacctmgr -i add account {{ item }} Description="{{ item }}"
+  loop: "{{ slurm_teams }}"
+  when: (slurm_cluster_name ~ '|' ~ item ~ '|') not in slurm_assoc.stdout_lines
+
+- name: Put each user in their team
+  ansible.builtin.command: sacctmgr -i add user {{ item.name }} Account={{ item.team }} DefaultAccount={{ item.team }}
+  loop: "{{ users | selectattr('team', 'defined') }}"
+  loop_control:
+    label: "{{ item.name }} -> {{ item.team }}"
+  when: (slurm_cluster_name ~ '|' ~ item.team ~ '|' ~ item.name) not in slurm_assoc.stdout_lines
+
+# ---------- Quotas (QOS) ----------
+- name: Read existing QOS and each user's default QOS
+  ansible.builtin.shell: |
+    echo "QOS: $(sacctmgr -n -P show qos format=name | tr '\n' ' ')"
+    sacctmgr -n -P show associations format=user,defaultqos | grep -v '^|'
+  register: slurm_qos_state
+  changed_when: false
+
+- name: Create the QOS
+  ansible.builtin.command: sacctmgr -i add qos {{ item.name }} MaxJobsPerUser={{ item.max_jobs_per_user }}
+  loop: "{{ slurm_qos }}"
+  loop_control:
+    label: "{{ item.name }} (max {{ item.max_jobs_per_user }} jobs per user)"
+  when: (' ' ~ item.name ~ ' ') not in slurm_qos_state.stdout_lines[0]
+
+- name: Give users their QOS
+  ansible.builtin.command: sacctmgr -i modify user {{ item.name }} set QOS=normal,{{ item.qos }} DefaultQOS={{ item.qos }}
+  loop: "{{ users | selectattr('qos', 'defined') }}"
+  loop_control:
+    label: "{{ item.name }} -> {{ item.qos }}"
+  when: (item.name ~ '|' ~ item.qos) not in slurm_qos_state.stdout_lines

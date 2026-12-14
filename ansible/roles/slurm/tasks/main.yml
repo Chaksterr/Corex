@@ -1,0 +1,69 @@
+---
+# Role: slurm - slurmctld on the controller, slurmd on the compute nodes
+
+# ---------- Every node ----------
+- name: Install SLURM client tools (sinfo, squeue, sbatch...)
+  ansible.builtin.apt:
+    name: slurm-client
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the config and log folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: slurm
+    group: slurm
+    mode: "0755"
+  loop:
+    - /etc/slurm
+    - /var/log/slurm
+
+- name: Write slurm.conf (same file on every node)
+  ansible.builtin.template:
+    src: slurm.conf.j2
+    dest: /etc/slurm/slurm.conf
+    mode: "0644"
+  register: slurm_conf
+
+# ---------- Controller ----------
+- name: SLURM controller
+  when: inventory_hostname in groups['controller']
+  block:
+    - name: Install slurmctld
+      ansible.builtin.apt:
+        name: slurmctld
+
+    - name: Create the state folder
+      ansible.builtin.file:
+        path: /var/spool/slurmctld
+        state: directory
+        owner: slurm
+        group: slurm
+        mode: "0755"
+
+    - name: Start slurmctld (restart if slurm.conf changed)
+      ansible.builtin.service:
+        name: slurmctld
+        state: "{{ 'restarted' if slurm_conf.changed else 'started' }}"
+        enabled: true
+
+# ---------- Compute nodes ----------
+- name: SLURM compute nodes
+  when: inventory_hostname in groups['compute']
+  block:
+    - name: Install slurmd
+      ansible.builtin.apt:
+        name: slurmd
+
+    - name: Create the spool folder
+      ansible.builtin.file:
+        path: /var/spool/slurmd
+        state: directory
+        mode: "0755"
+
+    - name: Start slurmd (restart if slurm.conf changed)
+      ansible.builtin.service:
+        name: slurmd
+        state: "{{ 'restarted' if slurm_conf.changed else 'started' }}"
+        enabled: true

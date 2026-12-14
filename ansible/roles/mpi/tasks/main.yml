@@ -1,0 +1,42 @@
+---
+# Role: mpi - Open MPI on every node + example programs in /shared/examples
+
+- name: Install Open MPI
+  ansible.builtin.apt:
+    name: [openmpi-bin, libopenmpi-dev]
+    update_cache: true
+    cache_valid_time: 3600
+
+# Every VM has the same NAT IP (10.0.2.15): force MPI onto the cluster network
+- name: Use only the cluster network for MPI
+  ansible.builtin.lineinfile:
+    path: /etc/openmpi/openmpi-mca-params.conf
+    line: "{{ item }}"
+  loop:
+    - "btl_tcp_if_include = {{ nfs_network }}"
+    - "oob_tcp_if_include = {{ nfs_network }}"
+    - "btl_base_warn_component_unused = 0"
+
+# ---------- Examples (on NFS, so every node sees them) ----------
+- name: MPI examples
+  when: inventory_hostname in groups['controller']
+  block:
+    - name: Create the examples folder
+      ansible.builtin.file:
+        path: "{{ mpi_examples_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy the programs and job scripts
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ mpi_examples_dir }}/{{ item }}"
+        mode: "0644"
+      loop: [mpi_hello.c, mpi_pi.c, mpi_hello.sh, mpi_pi.sh]
+      register: mpi_files
+
+    - name: Compile the programs (when the source changed)
+      ansible.builtin.command: mpicc -O2 -o {{ mpi_examples_dir }}/{{ item.item | regex_replace('\.c$', '') }} {{ item.dest }}
+      loop: "{{ mpi_files.results | selectattr('item', 'search', '\\.c$') | selectattr('changed') }}"
+      loop_control:
+        label: "{{ item.item }}"

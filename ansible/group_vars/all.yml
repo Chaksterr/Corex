@@ -1,0 +1,45 @@
+---
+# ---------- Users (same UID/GID on every node) ----------
+users:
+  - { name: munge,   id: 1100, system: true }
+  - { name: slurm,   id: 1101, system: true }
+  - { name: ahmed,   id: 2001, team: lab-ai }
+  - { name: yassine, id: 2002, team: lab-ai, qos: limited }
+  - { name: ali,     id: 2003, team: lab-devops }
+  - { name: karim,   id: 2004, team: lab-devops }
+
+user_password: Corex2026!          # login password of the 4 users (SSH + Open OnDemand)
+
+base_packages: [chrony, htop]
+
+# ---------- MUNGE ----------
+munge_key_local: "{{ playbook_dir }}/../.vagrant/munge.key"
+
+# ---------- NFS ----------
+nfs_dir: /shared
+nfs_network: 192.168.56.0/24
+
+# ---------- MPI ----------
+mpi_examples_dir: /shared/examples
+
+# ---------- SLURM ----------
+slurm_cluster_name: corex
+slurm_def_mem_per_cpu: 200
+slurm_mem_reserved: 60
+slurm_partitions:
+  - { name: debug, max_time: "00:30:00", default: true }
+  - { name: long,  max_time: "1-00:00:00" }
+
+# ---------- Accounting ----------
+slurmdbd_db_name: slurm_acct_db
+slurmdbd_db_user: slurm
+slurmdbd_db_password: SlurmDb2026!
+slurm_teams: "{{ users | selectattr('team', 'defined') | map(attribute='team') | unique }}"
+slurm_qos:
+  - { name: limited, max_jobs_per_user: 2 }
+
+# ---------- Monitoring ----------
+grafana_admin_password: Grafana2026!
+
+# ---------- Open OnDemand (web portal) ----------
+ondemand_version: "4.1"               # newest release with Ubuntu 22.04 packages
