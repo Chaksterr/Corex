@@ -1,0 +1,20 @@
+#note the cluster: 2 compute nodes, 2 partitions
+ahmed|sinfo
+ahmed|srun -N2 hostname
+#note a batch job, written to the shared NFS folder
+ahmed|cat job.sh
+ahmed|sbatch job.sh
+ahmed|squeue
+#clear
+#note ten jobs at once: only 4 CPUs exist
+ahmed|sbatch --array=1-10 job.sh
+#pause 2
+ahmed|squeue
+#pause 30
+#note 30 seconds later: the next ones start
+ahmed|squeue
+ahmed|cat hello_*.txt | sort | uniq -c
+#wait [ $(squeue -h -u ahmed | wc -l) -eq 0 ]
+#clear
+#note every job is stored by slurmdbd
+ahmed|sacct -X --format=JobID,User,Account,Partition,NodeList,State,Elapsed | tail -12

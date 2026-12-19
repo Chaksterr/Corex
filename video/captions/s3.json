@@ -1,0 +1,4 @@
+[{"at": 0.5, "text": "MPI: one program, 4 processes, split over 2 nodes"},
+ {"match": "rank 3 of 4", "text": "Ranks 0-1 on slurm-node1, ranks 2-3 on slurm-node2"},
+ {"match": "computing pi", "text": "Computing pi with 1, 2 and 4 processes"},
+ {"match": "4 processes, 1000000000", "text": "1.45 s -> 0.67 s -> 0.63 s"}]

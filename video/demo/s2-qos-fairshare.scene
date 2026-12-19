@@ -1,0 +1,17 @@
+#note yassine is in QOS "limited": 2 running jobs max
+yassine|sacctmgr -n show assoc user=yassine format=User,Account,QOS
+yassine|sbatch --array=1-5 job.sh
+#pause 3
+yassine|squeue -u yassine
+#note CPUs are free, yet 3 jobs wait: QOS quota
+yassine|scancel -u yassine
+#clear
+#note fair-share: ahmed (lab-ai) already used the cluster
+ahmed|sbatch --array=1-6 --wrap="sleep 90" -J busy -o /dev/null
+#pause 2
+ali|sbatch -J devops job.sh
+ahmed|sbatch -J ai job.sh
+#pause 3
+ahmed|sprio -o "%.8i %.9u %.10a %.9Y %.10F"
+#note lab-devops used nothing: ali goes first
+ahmed|sshare -o Account,User,RawUsage,FairShare | grep -v "^ *root"

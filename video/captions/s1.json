@@ -1,0 +1,5 @@
+[{"at": 0.5, "text": "The cluster: sinfo and srun across both nodes"},
+ {"match": "sbatch job.sh", "text": "A batch job: queued, then run on a free CPU"},
+ {"match": "--array=1-10", "text": "10 jobs, 4 CPUs: 4 run, the rest wait for Resources"},
+ {"match": "uniq -c", "text": "Output files from both nodes, in the same NFS folder"},
+ {"match": "sacct -X", "text": "slurmdbd keeps the history of every job"}]

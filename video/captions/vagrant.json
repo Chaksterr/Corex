@@ -1,0 +1,4 @@
+[{"at": 0.5, "text": "vagrant up: 3 VMs, then Ansible configures all of them"},
+ {"match": "PLAY [Base setup]", "text": "Ansible: users, MUNGE key, NFS, SLURM, accounting..."},
+ {"match": "PLAY [MPI", "text": "...Open MPI, Prometheus + Grafana, Open OnDemand"},
+ {"match": "PLAY RECAP", "text": "failed=0 on all 3 VMs: the cluster is ready"}]

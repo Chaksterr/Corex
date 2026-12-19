@@ -1,0 +1,4 @@
+[{"at": 0.5, "text": "Quota: yassine's QOS allows 2 running jobs"},
+ {"match": "QOSMaxJobsPerUserLimit", "text": "CPUs are free, but 3 jobs wait: QOSMaxJobsPerUserLimit"},
+ {"match": "fair-share:", "text": "Fair-share: lab-ai used the cluster, lab-devops did not"},
+ {"match": "FAIRSHARE", "text": "ali (lab-devops) gets priority 10000, ahmed (lab-ai) 2000"}]

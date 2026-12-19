@@ -1,0 +1,3 @@
+[{"at": 0.5, "text": "Ansible reaches all 3 VMs"},
+ {"match": "ansible-playbook site.yml", "text": "Re-running the whole playbook (about 3 minutes, waiting cut)"},
+ {"match": "PLAY RECAP", "text": "changed=0 everywhere: the code is idempotent"}]

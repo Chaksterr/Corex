@@ -1,0 +1,10 @@
+#note one MPI program, 4 processes, 2 nodes
+ahmed|cat /shared/examples/mpi_hello.sh
+ahmed|sbatch /shared/examples/mpi_hello.sh
+#wait [ $(squeue -h -u ahmed -n mpi-hello | wc -l) -eq 0 ]
+ahmed|cat $(ls -t mpi_hello_*.txt | head -1)
+#clear
+#note computing pi: 1, 2 then 4 processes
+ahmed|sbatch -W -N1 -n1 /shared/examples/mpi_pi.sh >/dev/null; tail -2 $(ls -t mpi_pi_*.txt | head -1)
+ahmed|sbatch -W -N1 -n2 /shared/examples/mpi_pi.sh >/dev/null; tail -2 $(ls -t mpi_pi_*.txt | head -1)
+ahmed|sbatch -W -N2 -n4 /shared/examples/mpi_pi.sh >/dev/null; tail -2 $(ls -t mpi_pi_*.txt | head -1)
