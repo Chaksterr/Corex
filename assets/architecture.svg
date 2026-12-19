@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" width="900" role="img" aria-label="Corex architecture: a browser reaches Open OnDemand and Grafana on slurm-master; slurm-master shares /shared over NFS with two compute nodes that run slurmd; MUNGE signs every message.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+    <style>
+      text{font-family:Helvetica,Arial,sans-serif;fill:#0F172A}
+      .t{font-size:15px;font-weight:700}
+      .s{font-size:12px;fill:#334155}
+      .m{font-size:11px;fill:#475569}
+      .box{fill:#fff;stroke:#0B1F2E;stroke-width:2}
+      .svc{fill:#E0F2FE;stroke:#0284C7;stroke-width:1.5}
+      .ln{stroke:#475569;stroke-width:2;fill:none}
+    </style>
+  </defs>
+  <rect width="900" height="500" fill="#F8FAFC"/>
+  <rect x="190" y="14" width="696" height="418" rx="14" fill="#EEF2F7" stroke="#94A3B8" stroke-dasharray="6 5"/>
+  <text x="206" y="36" class="s">VirtualBox host-only network 192.168.56.0/24, created by Vagrant, configured by Ansible</text>
+
+  <!-- browser -->
+  <rect x="14" y="150" width="140" height="84" rx="10" class="box"/>
+  <text x="84" y="184" text-anchor="middle" class="t">Browser</text>
+  <text x="84" y="204" text-anchor="middle" class="s">users and admins</text>
+  <text x="84" y="220" text-anchor="middle" class="m">vagrant ssh, sbatch</text>
+
+  <!-- master -->
+  <rect x="215" y="52" width="330" height="296" rx="12" class="box"/>
+  <text x="230" y="76" class="t">slurm-master</text>
+  <text x="530" y="76" text-anchor="end" class="m">192.168.56.10 · 3 GB</text>
+  <rect x="230" y="90" width="145" height="40" rx="6" class="svc"/><text x="302" y="115" text-anchor="middle" class="s">slurmctld</text>
+  <rect x="385" y="90" width="145" height="40" rx="6" class="svc"/><text x="457" y="115" text-anchor="middle" class="s">slurmdbd + MariaDB</text>
+  <rect x="230" y="140" width="145" height="40" rx="6" class="svc"/><text x="302" y="165" text-anchor="middle" class="s">NFS server /shared</text>
+  <rect x="385" y="140" width="145" height="40" rx="6" class="svc"/><text x="457" y="165" text-anchor="middle" class="s">Open OnDemand :443</text>
+  <rect x="230" y="190" width="145" height="40" rx="6" class="svc"/><text x="302" y="215" text-anchor="middle" class="s">Prometheus :9090</text>
+  <rect x="385" y="190" width="145" height="40" rx="6" class="svc"/><text x="457" y="215" text-anchor="middle" class="s">Grafana :3000</text>
+  <rect x="230" y="240" width="300" height="40" rx="6" class="svc"/><text x="380" y="265" text-anchor="middle" class="s">slurm-metrics.sh + node-exporter :9100</text>
+  <text x="230" y="308" class="m">Teams, users and QOS live in slurmdbd.</text>
+  <text x="230" y="326" class="m">Fair-share priority is computed from past usage.</text>
+
+  <!-- nodes -->
+  <rect x="610" y="52" width="260" height="130" rx="12" class="box"/>
+  <text x="625" y="76" class="t">slurm-node1</text>
+  <text x="855" y="76" text-anchor="end" class="m">192.168.56.11 · 1.5 GB</text>
+  <rect x="625" y="90" width="115" height="34" rx="6" class="svc"/><text x="682" y="112" text-anchor="middle" class="s">slurmd (2 CPU)</text>
+  <rect x="750" y="90" width="105" height="34" rx="6" class="svc"/><text x="802" y="112" text-anchor="middle" class="s">NFS client</text>
+  <rect x="625" y="132" width="230" height="34" rx="6" class="svc"/><text x="740" y="154" text-anchor="middle" class="s">Open MPI ranks · node-exporter</text>
+
+  <rect x="610" y="218" width="260" height="130" rx="12" class="box"/>
+  <text x="625" y="242" class="t">slurm-node2</text>
+  <text x="855" y="242" text-anchor="end" class="m">192.168.56.12 · 1.5 GB</text>
+  <rect x="625" y="256" width="115" height="34" rx="6" class="svc"/><text x="682" y="278" text-anchor="middle" class="s">slurmd (2 CPU)</text>
+  <rect x="750" y="256" width="105" height="34" rx="6" class="svc"/><text x="802" y="278" text-anchor="middle" class="s">NFS client</text>
+  <rect x="625" y="298" width="230" height="34" rx="6" class="svc"/><text x="740" y="320" text-anchor="middle" class="s">Open MPI ranks · node-exporter</text>
+
+  <!-- links -->
+  <path d="M154 192 H215" class="ln" marker-end="url(#a)"/>
+  <text x="185" y="184" text-anchor="middle" class="m">HTTPS</text>
+  <path d="M545 110 H610" class="ln" marker-end="url(#a)"/>
+  <text x="577" y="102" text-anchor="middle" class="m">jobs</text>
+  <path d="M545 290 H610" class="ln" marker-end="url(#a)"/>
+  <path d="M577 120 V290" class="ln" stroke-dasharray="4 4"/>
+  <text x="571" y="214" text-anchor="end" class="m">NFS</text>
+  <text x="571" y="228" text-anchor="end" class="m">/shared</text>
+
+  <!-- munge band -->
+  <rect x="215" y="364" width="655" height="30" rx="8" fill="#FEF3C7" stroke="#D97706"/>
+  <text x="542" y="384" text-anchor="middle" class="s">MUNGE: one shared key signs and checks every SLURM message between the three VMs</text>
+
+  <!-- ansible band -->
+  <rect x="14" y="446" width="872" height="40" rx="8" fill="#0B1F2E"/>
+  <text x="450" y="471" text-anchor="middle" class="s" style="fill:#E0F2FE">vagrant up, then 3 VMs, then ansible-playbook site.yml, then 8 roles (common, munge, nfs, slurm, accounting, mpi, monitoring, ondemand)</text>
+</svg>

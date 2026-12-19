@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 168" width="168" height="168" role="img" aria-label="Corex logo: a central hexagon linked to four smaller nodes">
+  <rect width="168" height="168" rx="36" fill="#0B1F2E"/>
+  <g stroke="#38BDF8" stroke-width="3" stroke-linecap="round" opacity=".85">
+    <line x1="84" y1="84" x2="36" y2="36"/>
+    <line x1="84" y1="84" x2="132" y2="36"/>
+    <line x1="84" y1="84" x2="36" y2="132"/>
+    <line x1="84" y1="84" x2="132" y2="132"/>
+  </g>
+  <g fill="#0B1F2E" stroke="#38BDF8" stroke-width="3">
+    <circle cx="36" cy="36" r="11"/>
+    <circle cx="132" cy="36" r="11"/>
+    <circle cx="36" cy="132" r="11"/>
+    <circle cx="132" cy="132" r="11"/>
+  </g>
+  <polygon points="84,52 112,68 112,100 84,116 56,100 56,68" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="3" stroke-linejoin="round"/>
+  <text x="84" y="94" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#FFFFFF">C</text>
+</svg>

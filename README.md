@@ -1,21 +1,77 @@
-# Corex
+<p align="center">
+  <img src="assets/corex-logo.svg" alt="Corex logo: a hexagon linked to four smaller nodes" width="168">
+</p>
 
-**A 3-node SLURM HPC platform with a web portal, fair-share between teams, quotas, MPI and live monitoring, built entirely from code.**
+<h1 align="center">Corex</h1>
 
-One controller and two compute nodes run as VirtualBox VMs, created by Vagrant and configured by Ansible roles. The controller schedules jobs with `slurmctld`, records every job in MariaDB through `slurmdbd`, and shares `/shared` over NFS. The compute nodes run the jobs with `slurmd`, and MUNGE signs every message between them. Two teams share the cluster under fair-share priority and QOS limits, MPI programs run across both nodes. Users work from the browser through the Open OnDemand portal, and a Grafana dashboard shows the queue live.
+<p align="center">
+  A 3-node SLURM HPC platform, built entirely from code:<br>
+  fair-share between teams, quotas, MPI, a web portal and live monitoring.
+</p>
 
-![Vagrant](https://img.shields.io/badge/Vagrant-VirtualBox-2563EB?logo=vagrant&logoColor=white)
-![Ansible](https://img.shields.io/badge/Ansible-8%20roles-EE0000?logo=ansible&logoColor=white)
-![Ubuntu](https://img.shields.io/badge/Ubuntu-22.04-E95420?logo=ubuntu&logoColor=white)
-![SLURM](https://img.shields.io/badge/SLURM-21.08-0B7285)
-![MariaDB](https://img.shields.io/badge/slurmdbd-MariaDB-003545?logo=mariadb&logoColor=white)
-![Open MPI](https://img.shields.io/badge/Open%20MPI-4.1-6F42C1)
-![Open OnDemand](https://img.shields.io/badge/Open%20OnDemand-4.1-1F6FB2)
-![Grafana](https://img.shields.io/badge/Grafana-%2B%20Prometheus-F46800?logo=grafana&logoColor=white)
+<p align="center">
+  <img src="https://img.shields.io/badge/Vagrant-VirtualBox-2563EB?logo=vagrant&logoColor=white" alt="Vagrant and VirtualBox">
+  <img src="https://img.shields.io/badge/Ansible-8%20roles-EE0000?logo=ansible&logoColor=white" alt="Ansible, 8 roles">
+  <img src="https://img.shields.io/badge/Ubuntu-22.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04">
+  <img src="https://img.shields.io/badge/SLURM-21.08-0B7285" alt="SLURM 21.08">
+  <img src="https://img.shields.io/badge/slurmdbd-MariaDB-003545?logo=mariadb&logoColor=white" alt="slurmdbd with MariaDB">
+  <img src="https://img.shields.io/badge/Open%20MPI-4.1-6F42C1" alt="Open MPI 4.1">
+  <img src="https://img.shields.io/badge/Open%20OnDemand-4.1-1F6FB2" alt="Open OnDemand 4.1">
+  <img src="https://img.shields.io/badge/Grafana-%2B%20Prometheus-F46800?logo=grafana&logoColor=white" alt="Grafana and Prometheus">
+</p>
 
-> **Subject:** setting up a platform to manage and schedule HPC compute resources with SLURM.
+<p align="center">
+  <a href="#a-busy-afternoon">Scenario</a>
+  ·
+  <a href="#architecture">Architecture</a>
+  ·
+  <a href="#the-components">Components</a>
+  ·
+  <a href="#fair-share-and-quotas">Fair-share</a>
+  ·
+  <a href="#screenshots">Screenshots</a>
+  ·
+  <a href="#local-setup">Local setup</a>
+  ·
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
+
+<br>
+
+One controller and two compute nodes run as VirtualBox VMs. Vagrant creates
+them and eight Ansible roles configure them. The controller schedules jobs
+with `slurmctld`, records every job in MariaDB through `slurmdbd`, and shares
+`/shared` over NFS. The compute nodes run the jobs with `slurmd`, and MUNGE
+signs every message between the three machines. Two teams share the cluster
+under fair-share priority and QOS limits. Users work from the browser through
+Open OnDemand, and a Grafana dashboard shows the queue live.
+
+> **Subject:** setting up a platform to manage and schedule HPC compute
+> resources with SLURM.
+
+## A busy afternoon
+
+Four people use the cluster: `ahmed` and `yassine` from the team `lab-ai`,
+`ali` and `karim` from `lab-devops`. The cluster has 4 CPUs, 2 on each node.
+They all submit at the same time.
+
+| Moment | What the cluster does |
+|---|---|
+| Everyone submits | The 4 CPUs are full (100 %) and 21 jobs wait in the queue. |
+| `lab-ai` already ran a lot | `ahmed` gets priority **2000**. `ali` has used nothing and gets **10000**, so `ali` starts first. |
+| `yassine` submits an array of 5 | Only 2 run. The other 3 wait with the reason `QOSMaxJobsPerUserLimit`, even when CPUs are free. |
+| Someone needs more power | `srun` or `sbatch` with MPI splits one program over both nodes. Computing π on 4 processes is **3.5×** faster than on 1. |
+
+The Grafana dashboard shows the full CPUs and the waiting jobs, and the Open
+OnDemand portal shows the queue by user. The numbers come from this cluster. Details are in
+[Fair-share and quotas](#fair-share-and-quotas) and
+[MPI across two nodes](#mpi-across-two-nodes).
 
 ## Architecture
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="Corex architecture: a browser reaches Open OnDemand and Grafana on slurm-master. slurm-master runs slurmctld, slurmdbd with MariaDB, the NFS server, Prometheus and Grafana, and shares /shared over NFS with two compute nodes that run slurmd. MUNGE signs every message." width="900">
+</p>
 
 | VM | IP | RAM | Runs |
 |---|---|---|---|
@@ -23,84 +79,94 @@ One controller and two compute nodes run as VirtualBox VMs, created by Vagrant a
 | **slurm-node1** | 192.168.56.11 | 1.5 GB | `slurmd`, NFS client, MUNGE, node-exporter |
 | **slurm-node2** | 192.168.56.12 | 1.5 GB | `slurmd`, NFS client, MUNGE, node-exporter |
 
-| Component | Role in the cluster |
-|---|---|
-| **MUNGE** | One shared secret key: every SLURM message is signed and checked |
-| **NFS** | `/shared` lives on the master and is mounted on the nodes, so jobs read and write the same files everywhere |
-| **slurmctld / slurmd** | The scheduler keeps the queue and sends each job to a free CPU on a node |
-| **slurmdbd + MariaDB** | Records every job: user, team, node, duration |
-| **Fair-share + QOS** | The team that used less goes first; a QOS caps how many jobs a user runs at once |
-| **Open MPI** | One program split into processes that run on both nodes |
-| **Open OnDemand** | Web portal: users log in, submit jobs, follow them and open their files from the browser |
-| **Prometheus + Grafana** | Live charts of jobs, CPUs, memory and team usage |
+Each VM has 2 CPUs. `slurm.conf` is generated from the real CPUs and RAM of
+each node, so the numbers always match the machines.
 
-**Users and teams** (same UID on every VM, password `Corex2026!`):
+**Users and teams.** The same UID is used on every VM. The lab password is
+`Corex2026!`.
 
 | Team | Users | Limit |
 |---|---|---|
 | `lab-ai` | `ahmed`, `yassine` | `yassine`: max 2 running jobs (QOS `limited`) |
 | `lab-devops` | `ali`, `karim` | none |
 
-## Platform in Action
+## The components
+
+| Component | Role in the cluster |
+|---|---|
+| **MUNGE** | One shared secret key. Every SLURM message is signed and checked. |
+| **NFS** | `/shared` lives on the master and is mounted on the nodes, so jobs read and write the same files everywhere. |
+| **slurmctld / slurmd** | The scheduler keeps the queue and sends each job to a free CPU on a node. |
+| **slurmdbd + MariaDB** | Records every job: user, team, node, duration. |
+| **Fair-share + QOS** | The team that used less goes first. A QOS caps how many jobs a user runs at once. |
+| **Open MPI** | One program split into processes that run on both nodes. |
+| **Open OnDemand** | A web portal. Users log in, submit jobs, follow them and open their files from the browser. |
+| **Prometheus + Grafana** | Live charts of jobs, CPUs, memory and team usage. |
+
+| Partition | Time limit | Default |
+|---|---|---|
+| `debug` | 30 minutes | yes |
+| `long` | 1 day | no |
+
+## Screenshots
 
 <table>
   <tr>
-    <td align="center" width="50%">
+    <td width="50%" valign="top">
+      <b>Open OnDemand dashboard</b><br>
+      One web entry point. Log in with a Linux account (PAM over HTTPS).<br><br>
       <img src="screenshots/ood-dashboard.png" alt="Open OnDemand dashboard">
-      <br><b>Open OnDemand Dashboard</b>
-      <br>Single web entry point after logging in with a Linux account (PAM over HTTPS)
     </td>
-    <td align="center" width="50%">
-      <img src="screenshots/ood-files.png" alt="Open OnDemand Files">
-      <br><b>Files in the Browser</b>
-      <br>The user's <code>/shared/ahmed</code> folder, with job and MPI results written by the compute nodes
+    <td width="50%" valign="top">
+      <b>Files in the browser</b><br>
+      The folder <code>/shared/ahmed</code>, with job and MPI results written by the compute nodes.<br><br>
+      <img src="screenshots/ood-files.png" alt="Open OnDemand file browser showing /shared/ahmed">
     </td>
   </tr>
   <tr>
-    <td align="center" width="50%">
-      <img src="screenshots/ood-job-composer.png" alt="Job Composer">
-      <br><b>One-Click Submission with Job Composer</b>
-      <br>A job created from the default template and submitted to SLURM as job <code>86</code>
+    <td width="50%" valign="top">
+      <b>Job Composer</b><br>
+      A job made from the default template and submitted to SLURM as job <code>86</code>.<br><br>
+      <img src="screenshots/ood-job-composer.png" alt="Open OnDemand Job Composer with a submitted job">
     </td>
-    <td align="center" width="50%">
-      <img src="screenshots/ood-active-jobs.png" alt="Active Jobs">
-      <br><b>Active Jobs</b>
-      <br>The web version of <code>squeue</code>: jobs of the 4 users with their team account, partition and state
+    <td width="50%" valign="top">
+      <b>Active Jobs</b><br>
+      The web version of <code>squeue</code>: jobs of the 4 users, with team, partition and state.<br><br>
+      <img src="screenshots/ood-active-jobs.png" alt="Open OnDemand Active Jobs list">
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="2">
-      <img src="screenshots/grafana-dashboard.png" alt="Grafana SLURM dashboard" width="80%">
-      <br><b>Live SLURM Monitoring in Grafana</b>
-      <br>4 CPUs full, 21 jobs waiting, and fair-share at work: <code>lab-devops</code> runs first because <code>lab-ai</code> used more before
+    <td colspan="2" valign="top">
+      <b>Live SLURM monitoring in Grafana</b><br>
+      4 CPUs full, 21 jobs waiting, and fair-share at work: <code>lab-devops</code> runs first because <code>lab-ai</code> used more before.<br><br>
+      <img src="screenshots/grafana-dashboard.png" alt="Grafana SLURM dashboard with CPUs allocated, pending jobs and running jobs per team">
     </td>
   </tr>
 </table>
 
-## Requirements
+## Local setup
 
 | | |
 |---|---|
-| Host | 8 GB RAM minimum (the VMs use about 6 GB), 4 CPU threads with virtualization on |
-| Software | VirtualBox 7, Vagrant 2.4, Ansible (with `ansible.posix` and `community.general`) |
+| Host | 8 GB RAM minimum (the VMs use about 6 GB) and 4 CPU threads with virtualization on |
+| Software | VirtualBox 7, Vagrant 2.4, Ansible with the collections `ansible.posix` and `community.general` |
 | Box | `vagrant box add bento/ubuntu-22.04 --provider virtualbox` |
 
-## Quick start
-
-**1. Create and configure the cluster** (10–20 minutes the first time):
+**1. Create and configure the cluster** (10 to 20 minutes the first time):
 
 ```bash
+git clone git@github.com:Chaksterr/Corex.git
+cd Corex
 vagrant up
 ```
 
-Vagrant creates the 3 VMs, then runs the Ansible playbook on all of them. The recap must show `failed=0` for each VM.
+Vagrant creates the 3 VMs, then runs the Ansible playbook on all of them. The
+recap must show `failed=0` for each VM.
 
-**2. Check it works**, from `ansible/`:
+**2. Check that it works**, from `ansible/`:
 
 ```bash
 ansible cluster -m ping
-```
-```bash
 ansible slurm-master -a "sinfo"
 ```
 
@@ -112,12 +178,12 @@ long         up 1-00:00:00      2   idle slurm-node[1-2]
 
 **3. Open the web interfaces:**
 
-| | URL | Login |
+| Service | Address | Login |
 |---|---|---|
-| Open OnDemand portal | https://192.168.56.10 | a user, e.g. `ahmed` / `Corex2026!` (accept the self-signed certificate) |
-| Grafana dashboard | http://192.168.56.10:3000 | none needed to view |
+| Open OnDemand | https://192.168.56.10 | a user, for example `ahmed` / `Corex2026!`. Accept the self-signed certificate. |
+| Grafana | http://192.168.56.10:3000 | none needed to view |
 
-**Re-run one part only** with its tag:
+To run one part only, use its tag:
 
 ```bash
 ansible-playbook site.yml --tags slurm
@@ -125,15 +191,11 @@ ansible-playbook site.yml --tags slurm
 
 ## Using the cluster
 
-Log in as a user and work in your shared folder:
+Log in as a user and work in the shared folder:
 
 ```bash
 vagrant ssh slurm-master
-```
-```bash
 sudo -iu ahmed
-```
-```bash
 cd /shared/ahmed
 ```
 
@@ -152,24 +214,25 @@ sleep 30
 
 | Command | What it does |
 |---|---|
-| `sbatch job.sh` | submit the job; `hello_<id>.txt` appears in `/shared/ahmed` |
-| `sbatch --array=1-10 job.sh` | 10 jobs at once: 4 run (2 nodes × 2 CPUs), 6 wait |
-| `squeue` | the queue (`R` running, `PD` pending, with the reason) |
-| `srun -N2 hostname` | run a command on both nodes now |
-| `sbatch --partition=long job.sh` | use the `long` partition (1 day max instead of 30 min) |
-| `scancel <id>` | cancel a job |
-| `sacct -a` | history of every job, from the database |
+| `sbatch job.sh` | Submit the job. `hello_<id>.txt` appears in `/shared/ahmed`. |
+| `sbatch --array=1-10 job.sh` | 10 jobs at once: 4 run (2 nodes × 2 CPUs), 6 wait. |
+| `squeue` | The queue (`R` running, `PD` pending, with the reason). |
+| `srun -N2 hostname` | Run a command on both nodes now. |
+| `sbatch --partition=long job.sh` | Use the `long` partition (1 day max instead of 30 minutes). |
+| `scancel <id>` | Cancel a job. |
+| `sacct -a` | History of every job, from the database. |
 
 ## Fair-share and quotas
 
-**Fair-share:** after `ahmed` (lab-ai) used the cluster, a new job from `ali` (lab-devops) gets a much higher priority, so it starts first:
+**Fair-share.** After `ahmed` (lab-ai) used the cluster, a new job from `ali`
+(lab-devops) gets a much higher priority, so it starts first:
 
 | User | Team | Priority (`sprio`) |
 |---|---|---|
 | ahmed | lab-ai (used a lot) | 2000 |
-| ali | lab-devops (used nothing) | **10000** → runs first |
+| ali | lab-devops (used nothing) | **10000**, runs first |
 
-**Quota:** `yassine` is held at 2 running jobs even when CPUs are free:
+**Quota.** `yassine` is held at 2 running jobs even when CPUs are free:
 
 ```
 JOBID     USER     ST  REASON
@@ -178,13 +241,14 @@ JOBID     USER     ST  REASON
 17_[3-5]  yassine  PD  QOSMaxJobsPerUserLimit
 ```
 
-Check with `sprio`, `sshare -a` and `sacctmgr show qos`.
+Check it with `sprio`, `sshare -a` and `sacctmgr show qos`.
 
 ## MPI across two nodes
 
 ```bash
 sbatch /shared/examples/mpi_hello.sh
 ```
+
 ```
 Hello from rank 0 of 4 on slurm-node1
 Hello from rank 1 of 4 on slurm-node1
@@ -192,7 +256,7 @@ Hello from rank 2 of 4 on slurm-node2
 Hello from rank 3 of 4 on slurm-node2
 ```
 
-Computing π with `mpi_pi.sh` (1 billion steps):
+`mpi_pi.sh` computes π with 1 billion steps:
 
 | Processes | Nodes | Time | Speedup |
 |---|---|---|---|
@@ -202,7 +266,10 @@ Computing π with `mpi_pi.sh` (1 billion steps):
 
 ## Web portal (Open OnDemand)
 
-Open OnDemand is the platform's front door: a website where users work with the cluster **without the command line**. It does not schedule anything itself; it runs `sbatch`, `squeue` and `scancel` **as the logged-in user**, so fair-share, QOS limits and accounting apply exactly as in a terminal.
+Open OnDemand is a website where users work with the cluster **without the
+command line**. It does not schedule anything itself. It runs `sbatch`,
+`squeue` and `scancel` **as the logged-in user**, so fair-share, QOS limits and
+accounting apply exactly as in a terminal.
 
 ```
 Browser ──HTTPS──► Apache (login with the Linux password, PAM)
@@ -210,57 +277,66 @@ Browser ──HTTPS──► Apache (login with the Linux password, PAM)
                            └─► sbatch / squeue / scancel ──► slurmctld ──► slurmd on the nodes
 ```
 
-### 1. Log in
-
-Open **https://192.168.56.10** (plain `http://` redirects there).
-
-1. The certificate is self-signed, so the browser shows a warning the first time: click **Advanced → Continue to 192.168.56.10**.
-2. Log in with a cluster account, for example `ahmed` / `Corex2026!`.
-
-The top menu has everything: **Files**, **Jobs**, **Clusters** (a shell in the browser), and **Log Out**.
-
-### 2. Files: your folders in the browser
-
-**Files → /shared/ahmed** (or **Home Directory**). From here you can open, edit, upload and download files, create folders, or open a terminal in this folder. Job results written to `/shared` by the compute nodes show up here.
-
-### 3. Submit a job: Job Composer
-
-**Jobs → Job Composer**
-
-1. **New Job → From Default Template** creates a job folder with a script `main_job.sh`.
-2. **Open Editor** (right panel) to change the script, for example add `#SBATCH --time=00:05:00` or the command to run. **Job Options** sets the name and the account.
-3. Click **Submit**. The status becomes **Queued**, then **Running**, then **Completed**, and the SLURM job ID appears.
-4. **Stop** cancels it; **Delete** removes the job folder.
-
-### 4. Follow jobs: Active Jobs
-
-**Jobs → Active Jobs** is the web version of `squeue`. Switch **Your Jobs / All Jobs** at the top right, click **>** on a row for the details (node, times, working directory), and use the red bin to cancel one of **your** jobs (you cannot cancel other users' jobs).
-
-### 5. Shell in the browser
-
-**Clusters → Corex Shell Access** opens a terminal on `slurm-master` as your user (log in with the same password). Everything from [Using the cluster](#using-the-cluster) works there: `sinfo`, `sbatch`, `sacct`…
-
 | In the portal | Same as |
 |---|---|
 | Files | `ls`, `nano`, `scp` |
-| Job Composer → Submit | `sbatch job.sh` |
-| Active Jobs | `squeue` |
-| Active Jobs → bin icon / Job Composer → Stop | `scancel <id>` |
-| Clusters → Shell | `ssh` |
+| Jobs → Job Composer → Submit | `sbatch job.sh` |
+| Jobs → Active Jobs | `squeue` |
+| Active Jobs → bin icon, or Job Composer → Stop | `scancel <id>` |
+| Clusters → Corex Shell Access | `ssh` |
+
+<details>
+<summary>Step by step: log in, files, Job Composer, Active Jobs, shell</summary>
+
+**1. Log in.** Open **https://192.168.56.10** (plain `http://` redirects
+there). The certificate is self-signed, so the browser warns the first time:
+click **Advanced → Continue to 192.168.56.10**. Log in with a cluster account,
+for example `ahmed` / `Corex2026!`. The top menu has **Files**, **Jobs**,
+**Clusters** and **Log Out**.
+
+**2. Files.** **Files → /shared/ahmed** (or **Home Directory**). You can open,
+edit, upload and download files, create folders, or open a terminal in the
+folder. Results written to `/shared` by the compute nodes show up here.
+
+**3. Job Composer.** **Jobs → Job Composer**.
+
+1. **New Job → From Default Template** creates a job folder with a script
+   `main_job.sh`.
+2. **Open Editor** changes the script, for example to add
+   `#SBATCH --time=00:05:00` or the command to run. **Job Options** sets the
+   name and the account.
+3. **Submit** queues the job. The status goes from **Queued** to **Running**
+   to **Completed**, and the SLURM job ID appears.
+4. **Stop** cancels it. **Delete** removes the job folder.
+
+**4. Active Jobs.** **Jobs → Active Jobs** is the web version of `squeue`.
+Switch **Your Jobs / All Jobs** at the top right, click **>** on a row for the
+details (node, times, working directory), and use the red bin to cancel one of
+**your** jobs. You cannot cancel the jobs of other users.
+
+**5. Shell.** **Clusters → Corex Shell Access** opens a terminal on
+`slurm-master` as your user. Everything from [Using the cluster](#using-the-cluster)
+works there.
+
+</details>
 
 ## Monitoring (Grafana)
 
-Open **http://192.168.56.10:3000**. The SLURM dashboard is the home page, refreshes every 5 s, and needs no login to view.
+Open **http://192.168.56.10:3000**. The SLURM dashboard is the home page. It
+refreshes every 5 seconds and needs no login to view.
 
-In the screenshot in [Platform in Action](#platform-in-action), the 4 users submitted at the same time: the 4 CPUs are full (100 %) and 21 jobs wait. **Running jobs per team** shows fair-share at work: lab-devops (yellow) ran first, and lab-ai got the CPUs only after, because lab-ai had used more before (**Past usage per team**).
+In the screenshot in [Screenshots](#screenshots), the 4 users submitted at the
+same time. The 4 CPUs are full and 21 jobs wait. **Running jobs per team**
+shows fair-share at work: lab-devops ran first, and lab-ai got the CPUs only
+after, because lab-ai had used more before (**Past usage per team**).
 
 | Panel | Tells you |
 |---|---|
-| Nodes up · Running · Pending · CPUs allocated | the state of the cluster right now |
-| Jobs over time | how the queue grows and empties |
-| CPU / Memory per node | how busy each machine is |
-| Running jobs per team · Past usage per team | fair-share between `lab-ai` and `lab-devops` |
-| Jobs per user | who uses the cluster |
+| Nodes up · Running · Pending · CPUs allocated | The state of the cluster right now |
+| Jobs over time | How the queue grows and empties |
+| CPU / Memory per node | How busy each machine is |
+| Running jobs per team · Past usage per team | Fair-share between `lab-ai` and `lab-devops` |
+| Jobs per user | Who uses the cluster |
 
 ```
 squeue / sinfo / sshare ─► slurm-metrics.sh ─► node-exporter ─► Prometheus ─► Grafana
@@ -272,40 +348,104 @@ squeue / sinfo / sshare ─► slurm-metrics.sh ─► node-exporter ─► Prom
 | Role | Tag | Runs on | Does |
 |---|---|---|---|
 | `common` | `common` | all | `/etc/hosts`, time sync, users with fixed UIDs |
-| `munge` | `munge` | all | creates the key on the master, copies it to the nodes |
-| `nfs` | `nfs` | all | master exports `/shared`, nodes mount it |
+| `munge` | `munge` | all | Creates the key on the master, copies it to the nodes |
+| `nfs` | `nfs` | all | The master exports `/shared`, the nodes mount it |
 | `slurm` | `slurm` | all | `slurm.conf` from each node's real CPUs and RAM, `slurmctld`, `slurmd` |
 | `accounting` | `accounting` | master | MariaDB, `slurmdbd`, teams, users, QOS |
 | `mpi` | `mpi` | all | Open MPI and the example programs |
 | `monitoring` | `monitoring` | all | node-exporter, SLURM metrics, Prometheus, Grafana |
-| `ondemand` | `ondemand` | master | Open OnDemand 4.1 over HTTPS, login with Linux accounts (PAM), cluster `corex`, Job Composer database per user |
+| `ondemand` | `ondemand` | master | Open OnDemand 4.1 over HTTPS, login with Linux accounts (PAM), cluster `corex`, a Job Composer database per user |
 
 Running the playbook again changes nothing (`changed=0`).
 
-```
-Vagrantfile                 the 3 VMs: names, IPs, RAM
-ansible/
-├── inventory.ini           controller and compute groups
-├── site.yml                one play per role, each with a tag
-├── group_vars/all.yml      users, teams, partitions, QOS, passwords
-└── roles/<role>/tasks/main.yml
+## Configuration
+
+All settings are in [`ansible/group_vars/all.yml`](ansible/group_vars/all.yml).
+
+| Variable | Purpose |
+|---|---|
+| `users` | Name, UID, team and optional QOS of every account |
+| `user_password` | Login password of the 4 users (SSH and Open OnDemand) |
+| `slurm_partitions` | Partition names, time limits and the default |
+| `slurm_qos` | QOS rules, such as `limited` with `max_jobs_per_user: 2` |
+| `slurmdbd_db_*` | Accounting database name, user and password |
+| `grafana_admin_password` | Grafana `admin` password |
+| `nfs_dir`, `nfs_network` | The shared folder and the network allowed to mount it |
+| `ondemand_version` | Open OnDemand release (4.1 is the newest with Ubuntu 22.04 packages) |
+
+To add a user, add a line to `users:`, for example
+`{ name: sara, id: 2005, team: lab-ai }`, then run `ansible-playbook site.yml`.
+
+The lab passwords are in clear text in this file. They are for a local lab only
+(see [Limits](#limits)): users `Corex2026!`, Grafana `admin` / `Grafana2026!`,
+database `slurm` / `SlurmDb2026!`.
+
+## Verification
+
+```bash
+cd ansible
+ansible-playbook site.yml --syntax-check   # the playbook parses
+ansible cluster -m ping                     # the 3 VMs answer
+ansible-playbook site.yml                   # second run: changed=0, failed=0
 ```
 
-**To add a user**, add a line to `users:` in `group_vars/all.yml`, for example `{ name: sara, id: 2005, team: lab-ai }`, then run `ansible-playbook site.yml`.
+There is no separate test suite. The checks are the Ansible recap of
+`failed=0`, the idempotence of a second run (`changed=0`), and the behaviour
+shown in this README: `sinfo`, the `sprio` priorities, the QOS wait reason, the
+MPI output and the Grafana panels.
 
-**Lab passwords** (in `group_vars/all.yml`): users `Corex2026!`, Grafana `admin` / `Grafana2026!`, database `slurm` / `SlurmDb2026!`.
+## Layout
+
+| Path | Contents |
+|---|---|
+| [`Vagrantfile`](Vagrantfile) | The 3 VMs: names, IPs, RAM, CPUs, and the Ansible provisioner |
+| [`ansible/site.yml`](ansible/site.yml) | One play per role, each with a tag |
+| [`ansible/inventory.ini`](ansible/inventory.ini) | The groups `controller`, `compute` and `cluster` |
+| [`ansible/group_vars/all.yml`](ansible/group_vars/all.yml) | Users, teams, partitions, QOS, passwords |
+| [`ansible/roles/`](ansible/roles/) | `common`, `munge`, `nfs`, `slurm`, `accounting`, `mpi`, `monitoring`, `ondemand` |
+| [`ansible/roles/mpi/files/`](ansible/roles/mpi/files/) | `mpi_hello` and `mpi_pi`, in C, with their job scripts |
+| [`ansible/roles/monitoring/files/`](ansible/roles/monitoring/files/) | The Grafana dashboard and `slurm-metrics.sh` |
+| [`assets/`](assets/) | Logo and architecture diagram |
+| [`screenshots/`](screenshots/) | Open OnDemand and Grafana screenshots |
+
+## Built with
+
+Vagrant, VirtualBox 7, Ansible, Ubuntu 22.04 (`bento/ubuntu-22.04`), SLURM
+21.08, MUNGE, NFS, MariaDB, Open MPI 4.1, Open OnDemand 4.1, Prometheus,
+node-exporter and Grafana.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| `No inventory was parsed` | run Ansible from `ansible/` |
-| `UNREACHABLE` | a VM is off: `vagrant status`, then `vagrant up` |
+| `No inventory was parsed` | Run Ansible from `ansible/`. |
+| `UNREACHABLE` | A VM is off: `vagrant status`, then `vagrant up`. |
 | Node `down` or `drain` | `sudo scontrol update nodename=slurm-node1 state=resume` |
 | `Munge decode failed` | `ansible-playbook site.yml --tags munge` |
-| Job stays `PD` | read the reason in `squeue`: `Resources`, `Priority` or `QOSMaxJobsPerUserLimit` |
-| A service fails | `sudo journalctl -u slurmctld -n 50`, logs in `/var/log/slurm/` |
-| Grafana shows "No data" | wait 15 s; check `systemctl status slurm-metrics.timer` |
+| Job stays `PD` | Read the reason in `squeue`: `Resources`, `Priority` or `QOSMaxJobsPerUserLimit`. |
+| A service fails | `sudo journalctl -u slurmctld -n 50`. Logs are in `/var/log/slurm/`. |
+| Grafana shows "No data" | Wait 15 seconds, then check `systemctl status slurm-metrics.timer`. |
 | Portal shows the Apache default page | `sudo /opt/ood/ood-portal-generator/sbin/update_ood_portal`, then `sudo systemctl restart apache2` |
-| Portal login refused | check the user's password with `su - ahmed`; logs in `/var/log/apache2/error.log` |
-| Job Composer: "something went wrong" or "change was rejected" | use **https://**; for one user, delete `~/ondemand/data/sys/myjobs` and run `ansible-playbook site.yml --tags ondemand` |
+| Portal login refused | Check the password with `su - ahmed`. Logs are in `/var/log/apache2/error.log`. |
+| Job Composer: "something went wrong" or "change was rejected" | Use **https://**. For one user, delete `~/ondemand/data/sys/myjobs` and run `ansible-playbook site.yml --tags ondemand`. |
+
+## Limits
+
+- The cluster is small on purpose: 3 VMs, 4 CPUs, 1.5 GB of RAM per compute
+  node. The MPI speedup is real, but both nodes are VMs on one host, so it says
+  little about a real cluster.
+- There is one controller. If `slurm-master` stops, the queue, the database,
+  the portal and the dashboards stop with it. There is no high availability.
+- The passwords are in clear text in `group_vars/all.yml`. They are for a local
+  lab. Change them, or move them to Ansible Vault, before any shared use.
+- The portal uses a self-signed certificate, and the VMs sit on a VirtualBox
+  host-only network. Nothing here is hardened for the internet.
+- SLURM 21.08 is the version packaged for Ubuntu 22.04. It is old, and it
+  gets no new features.
+- Grafana can be viewed without a login. That is convenient for a demo, not for
+  production.
+
+## Context
+
+Corex answers one subject: set up a platform that manages and schedules HPC
+compute resources with SLURM.
