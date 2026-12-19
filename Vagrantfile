@@ -1,7 +1,7 @@
 # -*- mode: ruby -*-
 # SLURM cluster: 1 controller + 2 compute nodes
 
-BOX  = "bento/ubuntu-22.04"
+BOX  = "ubuntu/jammy64"
 CPUS = 2
 
 NODES = [
