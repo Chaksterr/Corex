@@ -5,3 +5,9 @@
 munge.key
 cred
 docs/
+
+# Video tooling: dependencies, bytecode and regenerable intermediate renders
+video/tools/node_modules/
+__pycache__/
+video/clips/
+video/diagrams/out/*.mp4
