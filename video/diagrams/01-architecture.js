@@ -1,0 +1,31 @@
+// Corex: a browser reaches slurm-master; it schedules jobs onto two compute nodes that share /shared and one MUNGE key.
+animation({ step: 1.3, hold: 5 });
+hand(340, 110, 'one controller,\ntwo compute nodes', { size: 62 });
+step('you');
+const lap = laptop(110, 520, 0.6, { screen: P.fillBlue });
+mono(lap.x + 115, lap.y + lap.h + 60, 'browser', { size: 30 });
+mono(lap.x + 115, lap.y + lap.h + 100, 'ssh', { size: 30 });
+hand(400, 1250, '192.168.56.0/24', { size: 40, color: P.grey });
+step('the controller');
+const m = box(720, 330, 700, 640, { fill: P.fillBlue });
+mono(1070, 385, 'slurm-master  .10', { size: 32 });
+const svc = ['slurmctld', 'slurmdbd + MariaDB', 'NFS  /shared', 'Open OnDemand  :443', 'Prometheus + Grafana'];
+svc.forEach((s, i) => box(770, 440 + i * 100, 600, 76, { label: s, size: 28, fill: i === 0 ? P.fillYellow : undefined, sw: 3 }));
+const inP = [[lap.portRight[0] + 5, lap.portRight[1] - 20], [m.x, 700]];
+cable(inP[0], inP[1], { waves: 1.5, amp: 18 });
+step('the compute nodes');
+loop(1960, 700, 340, 430, { color: P.loopGreen, start: -2.6 });
+const nodes = ['slurm-node1  .11', 'slurm-node2  .12'].map((n, i) => {
+  const c = cube(1720, 400 + i * 360, 400, 200, 45, { fill: P.fillGrey });
+  mono(c.cx, c.y + 60, n, { size: 30 });
+  mono(c.cx, c.y + 115, 'slurmd', { size: 28 });
+  mono(c.cx, c.y + 160, '2 CPUs · /shared', { size: 24, color: P.grey });
+  return c;
+});
+hand(1960, 1215, 'compute: jobs run here', { size: 46 });
+step('jobs flow to the nodes');
+const routes = nodes.map((c, i) => [[m.r, 476], [1560, 476 + i * 60], [1640, c.cy], [c.x, c.cy]]);
+routes.forEach((r) => wire(r, { glow: true, width: 5 }));
+const note = cloud(1560, 200, 430, 170, 'one MUNGE key\nsigns every message', { size: 30 });
+pointer(note, [1560, 462]);
+routes.forEach((r) => traffic(r, { count: 2, dur: 2 }));

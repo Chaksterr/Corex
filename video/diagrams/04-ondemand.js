@@ -1,0 +1,28 @@
+// Open OnDemand: the browser talks HTTPS to Apache, which logs in with PAM and starts a web server per user; it runs sbatch as that user.
+animation({ step: 1.3, hold: 5 });
+hand(330, 100, 'the cluster\nin a browser', { size: 62 });
+step('browser');
+const lap = laptop(90, 420, 0.55, { screen: P.fillBlue });
+mono(lap.x + 105, lap.y + lap.h + 55, 'https://192.168.56.10', { size: 26 });
+step('Apache + PAM');
+const ap = box(620, 450, 380, 200, { fill: P.fillGrey });
+mono(810, 520, 'Apache', { size: 34 }); mono(810, 580, 'login: PAM', { size: 26, color: P.grey });
+const c1 = [[lap.portRight[0] + 5, lap.portRight[1] - 20], [ap.x - 8, ap.cy]];
+cable(c1[0], c1[1], { waves: 1.5, amp: 16 });
+step('a web server per user');
+const pun = box(1130, 450, 420, 200, { fill: P.fillBlue });
+mono(1340, 520, 'web server', { size: 32 }); mono(1340, 580, 'for ahmed only', { size: 26, color: P.grey });
+const c2 = [[ap.r + 5, ap.cy], [pun.x - 5, pun.cy]];
+wire(c2, { glow: true, width: 5 });
+const apps = ['Files', 'Job Composer', 'Active Jobs', 'Shell'];
+apps.forEach((a, i) => box(1130 + (i % 2) * 215, 780 + Math.floor(i / 2) * 110, 200, 85, { label: a, size: 24, fill: P.fillCyan, sw: 3 }));
+loop(1340, 880, 290, 175, { color: P.loopPurple, start: -2.6 });
+hand(1340, 1110, 'its apps', { size: 42 });
+step('sbatch as you');
+const ctl = cube(1720, 440, 330, 200, 50, { fill: P.fillYellow, label: 'slurmctld', size: 32 });
+const c3 = [[pun.r + 5, pun.cy], [ctl.x - 5, ctl.cy]];
+wire(c3, { glow: true, width: 5 });
+mono(1635, 520, 'sbatch', { size: 24 }); mono(1635, 590, 'squeue', { size: 24 });
+const note = cloud(560, 1000, 520, 200, 'runs as YOU:\nfair-share + QOS\nstill apply', { size: 32 });
+pointer(note, [pun.x + 40, pun.b + 10]);
+[c2, c3].forEach((p) => traffic(p, { count: 2, dur: 1.3 }));
