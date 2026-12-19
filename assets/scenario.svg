@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" width="900" role="img" aria-label="Three panels. Panel 1: 4 CPUs are full and 21 jobs wait. Panel 2: fair-share gives ali of lab-devops priority 10000 and ahmed of lab-ai priority 2000, so ali starts first. Panel 3: yassine is limited to 2 running jobs and 3 wait with QOSMaxJobsPerUserLimit even when CPUs are free.">
+  <defs><style>
+    text{font-family:Helvetica,Arial,sans-serif;fill:#0F172A}
+    .h{font-size:15px;font-weight:700}.s{font-size:12px;fill:#334155}.m{font-size:11px;fill:#475569}
+    .p{fill:#fff;stroke:#0B1F2E;stroke-width:2}
+  </style></defs>
+  <rect width="900" height="330" fill="#F8FAFC"/>
+
+  <rect x="10" y="10" width="285" height="310" rx="12" class="p"/>
+  <text x="24" y="36" class="h">1. Everyone submits</text>
+  <text x="24" y="56" class="s">4 users, 4 CPUs (2 per node)</text>
+  <g fill="#0EA5E9"><rect x="24" y="74" width="56" height="36" rx="5"/><rect x="88" y="74" width="56" height="36" rx="5"/><rect x="164" y="74" width="56" height="36" rx="5"/><rect x="228" y="74" width="56" height="36" rx="5"/></g>
+  <text x="52" y="97" text-anchor="middle" style="fill:#fff" class="s">CPU</text><text x="116" y="97" text-anchor="middle" style="fill:#fff" class="s">CPU</text><text x="192" y="97" text-anchor="middle" style="fill:#fff" class="s">CPU</text><text x="256" y="97" text-anchor="middle" style="fill:#fff" class="s">CPU</text>
+  <text x="84" y="126" text-anchor="middle" class="m">slurm-node1</text><text x="224" y="126" text-anchor="middle" class="m">slurm-node2</text>
+  <text x="24" y="170" class="h" style="font-size:34px;fill:#0284C7">100 %</text>
+  <text x="24" y="192" class="s">of the CPUs are in use</text>
+  <text x="24" y="236" class="h" style="font-size:34px;fill:#D97706">21</text>
+  <text x="24" y="258" class="s">jobs wait in the queue</text>
+  <text x="24" y="296" class="m">Grafana: CPUs allocated, Pending</text>
+
+  <rect x="307" y="10" width="285" height="310" rx="12" class="p"/>
+  <text x="321" y="36" class="h">2. Fair-share decides who is first</text>
+  <text x="321" y="56" class="s">lab-ai already used the cluster</text>
+  <text x="321" y="96" class="s">ali (lab-devops)</text>
+  <rect x="321" y="104" width="250" height="26" rx="5" fill="#16A34A"/><text x="563" y="122" text-anchor="end" style="fill:#fff" class="h">10000</text>
+  <text x="321" y="164" class="s">ahmed (lab-ai)</text>
+  <rect x="321" y="172" width="50" height="26" rx="5" fill="#94A3B8"/><text x="379" y="190" class="h">2000</text>
+  <text x="321" y="236" class="s">ali starts first, because the team</text>
+  <text x="321" y="254" class="s">used nothing before.</text>
+  <text x="321" y="296" class="m">sprio, sshare -a</text>
+
+  <rect x="604" y="10" width="285" height="310" rx="12" class="p"/>
+  <text x="618" y="36" class="h">3. A quota caps one user</text>
+  <text x="618" y="56" class="s">yassine submits an array of 5 jobs</text>
+  <g font-size="12" class="s">
+    <rect x="618" y="76" width="258" height="26" rx="5" fill="#DCFCE7" stroke="#16A34A"/><text x="628" y="93" class="s">17_1   R    None</text>
+    <rect x="618" y="108" width="258" height="26" rx="5" fill="#DCFCE7" stroke="#16A34A"/><text x="628" y="125" class="s">17_2   R    None</text>
+    <rect x="618" y="140" width="258" height="26" rx="5" fill="#FEF3C7" stroke="#D97706"/><text x="628" y="157" class="s">17_[3-5]   PD   QOSMaxJobsPerUserLimit</text>
+  </g>
+  <text x="618" y="204" class="s">Only 2 run at once, even when CPUs</text>
+  <text x="618" y="222" class="s">are free. QOS "limited": max 2 jobs.</text>
+  <text x="618" y="296" class="m">squeue, sacctmgr show qos</text>
+</svg>

@@ -18,6 +18,7 @@
   <img src="https://img.shields.io/badge/Open%20MPI-4.1-6F42C1" alt="Open MPI 4.1">
   <img src="https://img.shields.io/badge/Open%20OnDemand-4.1-1F6FB2" alt="Open OnDemand 4.1">
   <img src="https://img.shields.io/badge/Grafana-%2B%20Prometheus-F46800?logo=grafana&logoColor=white" alt="Grafana and Prometheus">
+  <a href="https://github.com/Chaksterr/Corex/actions/workflows/ci.yml"><img src="https://github.com/Chaksterr/Corex/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
 <p align="center">
@@ -54,6 +55,10 @@ Open OnDemand, and a Grafana dashboard shows the queue live.
 Four people use the cluster: `ahmed` and `yassine` from the team `lab-ai`,
 `ali` and `karim` from `lab-devops`. The cluster has 4 CPUs, 2 on each node.
 They all submit at the same time.
+
+<p align="center">
+  <img src="assets/scenario.svg" alt="Three panels. 4 CPUs are full and 21 jobs wait. Fair-share gives ali of lab-devops priority 10000 and ahmed of lab-ai priority 2000, so ali starts first. yassine is limited to 2 running jobs and 3 wait with QOSMaxJobsPerUserLimit." width="900">
+</p>
 
 | Moment | What the cluster does |
 |---|---|
@@ -149,7 +154,7 @@ each node, so the numbers always match the machines.
 | | |
 |---|---|
 | Host | 8 GB RAM minimum (the VMs use about 6 GB) and 4 CPU threads with virtualization on |
-| Software | VirtualBox 7, Vagrant 2.4, Ansible with the collections `ansible.posix` and `community.general` |
+| Software | VirtualBox 7, Vagrant 2.4, Ansible with the collections in [`ansible/requirements.yml`](ansible/requirements.yml) (`ansible.posix`, `community.general`) |
 | Box | `vagrant box add bento/ubuntu-22.04 --provider virtualbox` |
 
 **1. Create and configure the cluster** (10 to 20 minutes the first time):
@@ -382,17 +387,30 @@ database `slurm` / `SlurmDb2026!`.
 
 ## Verification
 
+Two levels. The first runs in CI on every push. The second runs on your own
+cluster.
+
 ```bash
 cd ansible
 ansible-playbook site.yml --syntax-check   # the playbook parses
-ansible cluster -m ping                     # the 3 VMs answer
-ansible-playbook site.yml                   # second run: changed=0, failed=0
+ansible-lint -p site.yml                   # no lint errors (config: ansible/.ansible-lint)
 ```
 
-There is no separate test suite. The checks are the Ansible recap of
-`failed=0`, the idempotence of a second run (`changed=0`), and the behaviour
-shown in this README: `sinfo`, the `sprio` priorities, the QOS wait reason, the
-MPI output and the Grafana panels.
+CI (`.github/workflows/ci.yml`) runs both commands on every push to `main` and
+every pull request. The style rules that are skipped on purpose are listed in
+[`ansible/.ansible-lint`](ansible/.ansible-lint).
+
+After `vagrant up`, check the running cluster from the repository root:
+
+```bash
+scripts/verify.sh
+```
+
+It checks that both compute nodes are idle, that the QOS `limited` caps a user
+at 2 jobs, that both teams exist in accounting, that an MPI job runs 4 ranks,
+and that Grafana and Open OnDemand answer. It prints PASS or FAIL for each
+check and exits with 1 if any fails. A second `ansible-playbook site.yml`
+should end with `changed=0` and `failed=0`.
 
 ## Layout
 
@@ -405,7 +423,9 @@ MPI output and the Grafana panels.
 | [`ansible/roles/`](ansible/roles/) | `common`, `munge`, `nfs`, `slurm`, `accounting`, `mpi`, `monitoring`, `ondemand` |
 | [`ansible/roles/mpi/files/`](ansible/roles/mpi/files/) | `mpi_hello` and `mpi_pi`, in C, with their job scripts |
 | [`ansible/roles/monitoring/files/`](ansible/roles/monitoring/files/) | The Grafana dashboard and `slurm-metrics.sh` |
-| [`assets/`](assets/) | Logo and architecture diagram |
+| [`scripts/verify.sh`](scripts/verify.sh) | Checks a running cluster: nodes, QOS, teams, MPI, Grafana, portal |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI: playbook syntax check and `ansible-lint` |
+| [`assets/`](assets/) | Logo, architecture diagram and scenario |
 | [`screenshots/`](screenshots/) | Open OnDemand and Grafana screenshots |
 
 ## Built with

@@ -1,0 +1,9 @@
+# Lint the playbook for real errors. These style rules are skipped on purpose:
+# renaming registered variables or adding changed_when to the shell tasks
+# would change roles that are tested on the VMs, so they stay as they are.
+skip_list:
+  - var-naming[no-role-prefix]
+  - no-changed-when
+  - risky-shell-pipe
+  - no-handler
+  - yaml[line-length]

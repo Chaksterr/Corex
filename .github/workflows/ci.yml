@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ansible:
+    name: Playbook syntax and lint
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Ansible and ansible-lint
+        run: pip install ansible ansible-lint
+      - name: Install collections
+        working-directory: ansible
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Syntax check
+        working-directory: ansible
+        run: ansible-playbook site.yml --syntax-check
+      - name: Lint
+        working-directory: ansible
+        run: ansible-lint -p site.yml
